@@ -81,6 +81,11 @@ OPERATION = {
     "auctions_query": """
         SELECT auction_id
         FROM auction_by_name
+""",
+    "snapshot_get_query": """
+        SELECT *
+        FROM auction_snapshots
+        WHERE auction_id = %s
 """
 }
 
@@ -100,6 +105,10 @@ class AuctionService:
         if row is None:
             raise Exception("Auction not found!")
         return row.auction_id
+
+    def generate_hash(self):
+        short_hash = uuid.uuid4().hex[:6]
+        return short_hash
 
     def create_auction(
         self,
@@ -333,3 +342,20 @@ class AuctionService:
 
         for auction in auctions:
             self.rebuild_snapshot(auction.auction_id)
+    
+    def get_snapshot(self, auction_name: str):
+        auction_id = self.get_auction_id_by_name(auction_name)
+        
+        snapshot_query = OPERATION["snapshot_get_query"]
+        snapshot = self.session.execute(snapshot_query, (auction_id,)).one()
+        
+        auction_state = f"""
+            auction_id: {snapshot.auction_id},
+            auction_name: {snapshot.auction_name},
+            owner_user_id: {snapshot.owner_user_id},
+            state: {snapshot.state},
+            highest_bid: {snapshot.highest_bid},
+            winner_user_id: {snapshot.winner_user_id},
+            buy_now_price: {snapshot.buy_now_price}
+        """
+        print(auction_state)
